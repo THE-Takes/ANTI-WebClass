@@ -5,7 +5,7 @@ OUTPUT="${REMINDERS_BUILD_DIR:-$ROOT/build}"
 ICONS="$OUTPUT/icons"
 mkdir -p "$ICONS" "$OUTPUT/module-cache"
 xcrun swiftc -module-cache-path "$OUTPUT/module-cache" "$ROOT/scripts/GenerateIcons.swift" -o "$ICONS/generate-icons"
-"$ICONS/generate-icons" "$ROOT/../Extension/icons/icon-source.png" "$ICONS"
+"$ICONS/generate-icons" "$ROOT/Resources/icon-source.png" "$ICONS"
 for NAME in Reminders Installer; do
     ICONSET="$ICONS/$NAME.iconset"
     mkdir -p "$ICONSET"

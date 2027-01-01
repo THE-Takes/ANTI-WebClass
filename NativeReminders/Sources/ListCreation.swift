@@ -6,7 +6,7 @@ enum ListCreation {
     static func create(in store: EKEventStore, sources: [EKSource], preferredSourceID: String?) -> EKCalendar? {
         let alert = NSAlert()
         alert.messageText = "新しいリマインダーリストを作成"
-        alert.informativeText = "任意のリスト名と保存先を指定してください。作成したリストにWebClassを接続します。"
+        alert.informativeText = "任意のリスト名と保存先を指定してください。作成したリストにANTI-WebClassの課題を同期します。"
         alert.addButton(withTitle: "作成して接続")
         alert.addButton(withTitle: "戻る")
 

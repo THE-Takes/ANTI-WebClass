@@ -1,3 +1,10 @@
 *.zip
-*.DS_Store
-NativeReminders/dist/
+.DS_Store
+/Extension/
+/build/
+/NativeReminders/Tests/
+/NativeReminders/scripts/test.sh
+*.pem
+*.p12
+.env
+.env.*

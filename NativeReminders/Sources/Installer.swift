@@ -4,12 +4,13 @@ import Foundation
 @main
 @MainActor
 final class InstallerDelegate: NSObject, NSApplicationDelegate {
-    private let nativeHostExecutableName = "WebClassReminders"
+    private let productName = "ANTI-WebClass Reminders"
+    private let nativeHostExecutableName = "ANTI-WebClassReminders"
     private let browserPicker = NSPopUpButton(frame: .zero, pullsDown: false)
-    private let instructionsLabel = NSTextField(wrappingLabelWithString: "インストールするブラウザーを選んでください。Chrome用とDia用の補助アプリは同じMacに共存できます。")
+    private let instructionsLabel = NSTextField(wrappingLabelWithString: "インストールするブラウザーを選んでください。Chrome用、Dia用、Firefox用の補助アプリは同じMacに共存できます。")
     private let extensionIDLabel = NSTextField(labelWithString: "拡張機能 ID")
     private let installerWindow = NSWindow(
-        contentRect: NSRect(x: 0, y: 0, width: 560, height: 440),
+        contentRect: NSRect(x: 0, y: 0, width: 560, height: 480),
         styleMask: [.titled, .closable],
         backing: .buffered,
         defer: false
@@ -25,11 +26,28 @@ final class InstallerDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        InstallerMenu.configure()
+        InstallerMenu.configure(productName: productName)
         buildWindow()
         installerWindow.center()
         installerWindow.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
+        DispatchQueue.main.async { [weak self] in
+            _ = self?.confirmHelper()
+        }
+    }
+
+    private func confirmHelper() -> Bool {
+        do {
+            let confirmation = try HelperConfirmation.currentUser()
+            guard try confirmation.require(interactive: true, prompt: ConfirmationDialog.present) else {
+                showStatus("インストールには手入力での確認が必要です。アンインストールはそのまま行えます。", isError: true)
+                return false
+            }
+            return true
+        } catch {
+            showStatus("確認を保存できませんでした: \(error.localizedDescription)", isError: true)
+            return false
+        }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
@@ -37,14 +55,19 @@ final class InstallerDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func buildWindow() {
-        installerWindow.title = "WebClass Reminders"
+        installerWindow.title = productName
         installerWindow.isReleasedWhenClosed = false
 
         let content = installerWindow.contentView!
-        let heading = NSTextField(labelWithString: "WebClass Reminders をインストール")
+        let heading = NSTextField(labelWithString: "\(productName) をインストール")
         heading.font = .systemFont(ofSize: 22, weight: .semibold)
-        heading.frame = NSRect(x: 28, y: 390, width: 500, height: 30)
+        heading.frame = NSRect(x: 28, y: 430, width: 500, height: 30)
         content.addSubview(heading)
+
+        let publisher = NSTextField(wrappingLabelWithString: "本アプリは、日本データパシフィック株式会社が所有する\nWebClassとは無関係の非公式アプリです。")
+        publisher.textColor = .systemRed
+        publisher.frame = NSRect(x: 28, y: 386, width: 504, height: 38)
+        content.addSubview(publisher)
 
         instructionsLabel.frame = NSRect(x: 28, y: 331, width: 500, height: 48)
         content.addSubview(instructionsLabel)
@@ -60,6 +83,8 @@ final class InstallerDelegate: NSObject, NSApplicationDelegate {
         browserPicker.item(at: 1)?.tag = BrowserTarget.googleChrome.rawValue
         browserPicker.addItem(withTitle: BrowserTarget.dia.displayName)
         browserPicker.item(at: 2)?.tag = BrowserTarget.dia.rawValue
+        browserPicker.addItem(withTitle: BrowserTarget.firefox.displayName)
+        browserPicker.item(at: 3)?.tag = BrowserTarget.firefox.rawValue
         browserPicker.selectItem(at: 0)
         browserPicker.target = self
         browserPicker.action = #selector(browserTargetChanged)
@@ -98,12 +123,27 @@ final class InstallerDelegate: NSObject, NSApplicationDelegate {
     @objc private func browserTargetChanged() {
         statusLabel.stringValue = ""
         guard let browser = selectedBrowser else {
-            instructionsLabel.stringValue = "インストールするブラウザーを選んでください。Chrome用とDia用の補助アプリは同じMacに共存できます。"
+            instructionsLabel.stringValue = "インストールするブラウザーを選んでください。Chrome用、Dia用、Firefox用の補助アプリは同じMacに共存できます。"
             extensionIDLabel.stringValue = "拡張機能 ID"
+            extensionIDField.placeholderString = "例: abcdefghijklmnopabcdefghijklmnop"
             return
         }
-        instructionsLabel.stringValue = "\(browser.displayName)で \(browser.extensionsPageURL) を開き、ANTI-WebClassの拡張機能IDをコピーしてください。IDは32文字の英小文字です。"
         extensionIDLabel.stringValue = "\(browser.displayName)の拡張機能 ID"
+        if let defaultID = browser.defaultExtensionID {
+            instructionsLabel.stringValue = "\(browser.displayName)で \(browser.extensionsPageURL) または about:addons を開き、ANTI-WebClass の拡張機能IDを確認してください（既定値: \(defaultID)）。"
+            extensionIDField.placeholderString = "例: \(defaultID)"
+            let current = extensionIDField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+            if current.isEmpty || current.range(of: #"^[a-p]{32}$"#, options: .regularExpression) != nil {
+                extensionIDField.stringValue = defaultID
+            }
+        } else {
+            instructionsLabel.stringValue = "\(browser.displayName)で \(browser.extensionsPageURL) を開き、ANTI-WebClass の拡張機能IDをコピーしてください。IDは32文字の英小文字です。"
+            extensionIDField.placeholderString = "例: abcdefghijklmnopabcdefghijklmnop"
+            let current = extensionIDField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+            if current == BrowserTarget.firefox.defaultExtensionID {
+                extensionIDField.stringValue = ""
+            }
+        }
     }
 
     private var selectedBrowser: BrowserTarget? {
@@ -112,13 +152,17 @@ final class InstallerDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func install() {
+        guard confirmHelper() else { return }
         guard let browser = selectedBrowser else {
-            showStatus("Google ChromeまたはDiaを選択してください。", isError: true)
+            showStatus("Google Chrome、Dia、またはFirefoxを選択してください。", isError: true)
             return
         }
         let extensionID = extensionIDField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard extensionID.range(of: #"^[a-p]{32}$"#, options: .regularExpression) != nil else {
-            showStatus("拡張機能IDは a〜p の英小文字32文字で入力してください。", isError: true)
+        guard browser.isValidExtensionID(extensionID) else {
+            let message = browser == .firefox
+                ? "Firefoxの拡張機能IDは user@domain または {UUID} 形式で入力してください。"
+                : "拡張機能IDは a〜p の英小文字32文字で入力してください。"
+            showStatus(message, isError: true)
             return
         }
 
@@ -137,7 +181,7 @@ final class InstallerDelegate: NSObject, NSApplicationDelegate {
             return
         }
         alert.messageText = "\(browser.displayName)用の補助アプリをアンインストールしますか？"
-        alert.informativeText = "同期を停止してから実行してください。他方のブラウザー用アプリと登録、Appleリマインダーの項目と同期データは残ります。"
+        alert.informativeText = "同期を停止してから実行してください。他のブラウザー用アプリと登録、Appleリマインダーの項目と同期データは残ります。"
         alert.addButton(withTitle: "アンインストール")
         alert.addButton(withTitle: "キャンセル")
         guard alert.runModal() == .alertFirstButtonReturn else { return }
@@ -165,8 +209,8 @@ final class InstallerDelegate: NSObject, NSApplicationDelegate {
         try fileManager.createDirectory(at: applicationsDirectory, withIntermediateDirectories: true)
 
         let installedApp = applicationsDirectory.appendingPathComponent(browser.appName, isDirectory: true)
-        let stagedApp = applicationsDirectory.appendingPathComponent(".WebClass Reminders-\(UUID().uuidString).app", isDirectory: true)
-        let previousApp = applicationsDirectory.appendingPathComponent(".WebClass Reminders-previous-\(UUID().uuidString).app", isDirectory: true)
+        let stagedApp = applicationsDirectory.appendingPathComponent(".ANTI-WebClass Reminders-\(UUID().uuidString).app", isDirectory: true)
+        let previousApp = applicationsDirectory.appendingPathComponent(".ANTI-WebClass Reminders-previous-\(UUID().uuidString).app", isDirectory: true)
         defer { try? fileManager.removeItem(at: stagedApp) }
         try fileManager.copyItem(at: hostTemplate, to: stagedApp)
         let hadPreviousApp = fileManager.fileExists(atPath: installedApp.path)

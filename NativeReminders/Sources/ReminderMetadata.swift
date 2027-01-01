@@ -14,11 +14,25 @@ final class ReminderMetadataStore {
     private let file: URL
     private var archive: Archive
 
+    static func migrateLegacyFileIfNeeded(from oldMetadataFile: URL, to metadataFile: URL,
+                                          fileManager: FileManager = .default) throws {
+        if !fileManager.fileExists(atPath: metadataFile.path), fileManager.fileExists(atPath: oldMetadataFile.path) {
+            let oldData = try Data(contentsOf: oldMetadataFile)
+            try oldData.write(to: metadataFile, options: .atomic)
+        }
+    }
+
     init(file: URL) throws {
         self.file = file
         if FileManager.default.fileExists(atPath: file.path) {
-            archive = try JSONDecoder().decode(Archive.self, from: Data(contentsOf: file))
-            guard archive.version == 1 else { throw HostError("Unsupported reminder metadata version.") }
+            do {
+                archive = try JSONDecoder().decode(Archive.self, from: Data(contentsOf: file))
+            } catch {
+                throw HostError(.metadataCorrupt, "Failed to read reminder metadata store.")
+            }
+            guard archive.version == 1 else {
+                throw HostError(.metadataCorrupt, "Unsupported reminder metadata version.")
+            }
         } else {
             archive = Archive()
         }
@@ -31,7 +45,9 @@ final class ReminderMetadataStore {
     }
 
     func save(_ record: ReminderMetadata, listID: String, identity: String) throws {
-        guard syncIdentity(in: record.content) == identity else { throw HostError("Invalid reminder metadata identity.") }
+        guard syncIdentity(in: record.content) == identity else {
+            throw HostError(.invalidPayload, "Invalid reminder metadata identity.")
+        }
         var next = archive
         next.records[key(listID: listID, identity: identity)] = record
         let data = try JSONEncoder().encode(next)

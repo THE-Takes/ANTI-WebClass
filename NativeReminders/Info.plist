@@ -1,14 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-  <key>CFBundleIdentifier</key><string>jp.anti-webclass.reminders</string>
-  <key>CFBundleName</key><string>WebClass Reminders</string>
-  <key>CFBundleExecutable</key><string>WebClassReminders</string>
+  <key>CFBundleIdentifier</key><string>com.ignavum.anti-webclass.reminders</string>
+  <key>CFBundleName</key><string>ANTI-WebClass Reminders</string>
+  <key>CFBundleDisplayName</key><string>ANTI-WebClass Reminders</string>
+  <key>CFBundleExecutable</key><string>ANTI-WebClassReminders</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleIconFile</key><string>Reminders.icns</string>
-  <key>CFBundleVersion</key><string>4</string>
-  <key>CFBundleShortVersionString</key><string>0.4.0</string>
+  <key>CFBundleVersion</key><string>0.5.0</string>
+  <key>CFBundleShortVersionString</key><string>0.5.0</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>LSUIElement</key><true/>
-  <key>NSRemindersFullAccessUsageDescription</key><string>選択したリマインダーリストとWebClassの課題を同期し、課題名・締切・完了状態を反映します。</string>
+  <key>NSRemindersFullAccessUsageDescription</key><string>WebClassの課題を選択したリストと同期し、課題名・締切・完了状態を反映します。</string>
 </dict></plist>

@@ -2,10 +2,10 @@ import AppKit
 
 @MainActor
 enum InstallerMenu {
-    static func configure() {
+    static func configure(productName: String) {
         let mainMenu = NSMenu()
-        let appMenu = NSMenu(title: "WebClass Reminders")
-        appMenu.addItem(withTitle: "WebClass Remindersを終了", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        let appMenu = NSMenu(title: productName)
+        appMenu.addItem(withTitle: "\(productName) を終了", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         add(appMenu, to: mainMenu)
 
         let editMenu = NSMenu(title: "編集")
