@@ -1,0 +1,54 @@
+name: Build ANTI-WebClass Reminders
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'NativeReminders/**'
+      - '.github/workflows/build-reminders.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Build universal installer from public sources
+        run: |
+          set -euo pipefail
+          test -z "$(git ls-files -- Extension build NativeReminders/Tests NativeReminders/scripts/test.sh)"
+          bash NativeReminders/scripts/package-release.sh
+      - name: Verify installer and bundled applications
+        run: |
+          set -euo pipefail
+          cd NativeReminders/dist
+          version="$(cat ../VERSION)"
+          shasum -a 256 -c "ANTI-WebClass-Reminders-v$version.zip.sha256"
+          ditto -x -k "ANTI-WebClass-Reminders-v$version.zip" extracted
+          installer="extracted/Install ANTI-WebClass Reminders.app"
+          for app in "$installer" "$installer"/Contents/Resources/*.app; do
+            plist="$app/Contents/Info.plist"
+            for key in CFBundleVersion CFBundleShortVersionString; do
+              test "$(/usr/libexec/PlistBuddy -c "Print :$key" "$plist")" = "$version"
+            done
+            binary="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$plist")"
+            lipo "$app/Contents/MacOS/$binary" -verify_arch arm64 x86_64
+            codesign --verify --deep --strict "$app"
+          done
+          for browser in 'Google Chrome' Dia Firefox; do
+            test -d "$installer/Contents/Resources/ANTI-WebClass Reminders $browser.app"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: reminders
+          if-no-files-found: error
+          path: |
+            NativeReminders/dist/*.zip
+            NativeReminders/dist/*.zip.sha256
+          retention-days: 7
